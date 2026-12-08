@@ -6,9 +6,18 @@ rust-version = "1.94"
 license = "MIT"
 publish = false
 
+[lib]
+name = "postbird_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "postbird-agent"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
 ed-acp = "1.7"
+serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 
 [profile.release]
