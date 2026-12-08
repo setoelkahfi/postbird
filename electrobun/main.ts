@@ -18,6 +18,10 @@ import { spawnProcess, killProcess } from "./host/process_runner";
 import { setupApplicationMenu } from "./host/menu";
 import { checkForUpdates, installUpdate, isStoreManaged } from "./host/updater";
 import { createOpenUrlManager, extractPostgresUrlsFromArgv } from "./host/open_url";
+import { createAgentService } from "./host/agent/service";
+import { findAgentBinary } from "./host/agent/binary";
+import { getUserDataDir } from "./host/storage";
+import pkg from "../package.json";
 
 let mainWindow: BrowserWindow;
 
@@ -52,6 +56,21 @@ for (const cliUrl of extractPostgresUrlsFromArgv(process.argv)) {
   console.log("[Open URL] Queued CLI connection URL from process.argv");
   openUrlManager.handleIncomingUrl(cliUrl);
 }
+
+const agentService = createAgentService({
+  command: () => {
+    const bin = findAgentBinary();
+    return bin ? [bin] : null;
+  },
+  dataDir: path.join(getUserDataDir(), "agent"),
+  clientVersion: pkg.version,
+  emit: (type, payload) => {
+    mainWindow?.webview?.executeJavascript(
+      `window.__postbirdAgentEvent && window.__postbirdAgentEvent(${JSON.stringify(type)}, ${JSON.stringify(payload)})`
+    );
+  },
+  openExternal: (url) => Utils.openExternal(url),
+});
 
 const postbirdRPC = BrowserView.defineRPC<PostbirdRPC>({
   maxRequestTime: 300000, // 5 minutes (prevents timeout on long AI prompts, queries, and dump/restore)
@@ -135,6 +154,7 @@ const postbirdRPC = BrowserView.defineRPC<PostbirdRPC>({
       quitApp: async () => {
         console.log("[Graceful Shutdown] Received quitApp RPC request, ending pools and exiting...");
         saveWindowState(mainWindow);
+        agentService.shutdown();
         await closeAllPools();
         await closeAllTunnels();
         setTimeout(() => {
@@ -362,11 +382,23 @@ const postbirdRPC = BrowserView.defineRPC<PostbirdRPC>({
           updater: Updater,
           onBeforeApply: async () => {
             saveWindowState(mainWindow);
+            agentService.shutdown();
             await closeAllPools();
             await closeAllTunnels();
           },
         });
       },
+
+      agentStatus: async () => agentService.status(),
+      agentAuthenticate: async () => agentService.authenticate(),
+      agentLogout: async () => agentService.logout(),
+      agentOpenSession: async (params) => agentService.openSession(params),
+      agentListSessions: async (params) => agentService.listSessions(params),
+      agentPrompt: async (params) => agentService.prompt(params),
+      agentCancel: async (params) => agentService.cancel(params),
+      agentRespondPermission: async (params) => agentService.respondPermission(params),
+      agentSetRowAccess: async (params) => agentService.setRowAccess(params),
+      agentSetConfigOption: async (params) => agentService.setConfigOption(params),
     },
     messages: {},
   },
@@ -385,6 +417,7 @@ async function handleGracefulQuit() {
     console.error("[Graceful Shutdown] Failed to trigger webview quit:", err);
   }
 
+  agentService.shutdown();
   await closeAllPools();
   await closeAllTunnels();
   setTimeout(() => {

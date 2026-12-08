@@ -1,0 +1,18 @@
+.agent-view
+  .agent-toolbar
+    select.agent-history(title="Conversations on this database")
+    button(exec="newSession()") New chat
+    span.agent-config
+    label.agent-rows(title="Lets the agent run SELECT queries and send the rows to the model. It still asks each time.")
+      input.agent-allow-rows(type="checkbox")
+      = " Allow row data"
+    span.agent-spacer
+    button.agent-sign-out(exec="signOut()" hidden) Sign out
+  .agent-notice(hidden)
+    span.agent-notice-text
+    button.agent-sign-in(exec="signIn()") Sign in with Onde
+  .agent-transcript(aria-live="polite")
+  form.agent-composer
+    textarea.agent-input(rows="3" placeholder="Ask about this database. Enter to send, Shift+Enter for a new line.")
+    button.agent-send(type="submit") Send
+    button.agent-stop(type="button" exec="stop()" hidden) Stop

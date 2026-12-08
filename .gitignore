@@ -12,3 +12,5 @@ public/postbird-bundle.js.map
 .DS_Store
 .postbird-dev-errors.log
 .postbird-ai.log
+agent/target/
+agent/dist/

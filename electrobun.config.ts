@@ -25,6 +25,7 @@ export default {
 			"index.html": "views/mainview/index.html",
 			"public": "views/mainview/public",
 			"vendor": "vendor",
+			"agent/dist": "agent",
 		},
 		mac: {
 			bundleCEF: false,

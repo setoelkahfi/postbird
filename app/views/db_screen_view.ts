@@ -23,6 +23,7 @@ class DbScreenView {
   proceduresPane: Pane.Procedures
   infoPane: Pane.Info
   monitoringPane: Pane.Monitoring
+  agentPane: Pane.Agent
   sidebarResizer: any;
   
 
@@ -44,6 +45,15 @@ class DbScreenView {
 
     this.initializePanes();
     this.initEvents();
+    this.hideAgentTabIfUnavailable();
+  }
+
+  /** Builds without the agent sidecar (Mac App Store) show no Agent tab. */
+  hideAgentTabIfUnavailable () {
+    const rpc = (window as any).__postbirdRpc;
+    rpc?.agentStatus?.().then((status: any) => {
+      if (!status?.available) this.topTabs.filter('.agent').hide();
+    });
   }
 
   initEvents () {
@@ -135,7 +145,7 @@ class DbScreenView {
   }
 
   initializePanes () {
-    ['Users', 'Extensions', 'Query', 'Content', 'Structure', 'Procedures', 'Info', 'Monitoring'].forEach(paneName => {
+    ['Users', 'Extensions', 'Query', 'Content', 'Structure', 'Procedures', 'Info', 'Monitoring', 'Agent'].forEach(paneName => {
       this[paneName.toLowerCase() + "Pane"] = new Pane[paneName](this);
     });
   }

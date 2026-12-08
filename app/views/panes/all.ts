@@ -9,4 +9,5 @@ module.exports = {
   Users:      require('./users'),
   Extensions: require('./extensions'),
   Monitoring: require('./monitoring'),
+  Agent:      require('./agent'),
 }

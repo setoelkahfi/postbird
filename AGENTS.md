@@ -4,6 +4,7 @@ Single source of truth for Postbird development (`CONTRIBUTING.md` has legacy El
 
 ## Stack & Architecture
 
+* **Agent sidecar (Rust):** `agent/` is an ACP agent (`ed-acp` Profile, binary `postbird-agent`) built by `bun run build:agent` into `agent/dist/`, so `cargo` is needed to build the app. `electrobun/host/agent/` is its client (`service.ts`), plus a loopback MCP server (`mcp_server.ts`) that is the agent's only way to the database. The webview pane is `app/views/panes/agent.ts`; ACP payloads reach it through `window.__postbirdAgentEvent`. The Mac App Store build removes the sidecar and hides the tab, because it needs `com.apple.security.network.server`.
 * **Stack:** **Bun** v1.2+ (runtime, bundler, `bun check`, `bun test`), **Electrobun** (`2.0.6`), **TypeScript** (`strict: false`, `allowJs: true`, `useDefineForClassFields: false`, ambient globals in `ts_libs/`), **Native DOM** (`lib/dom.ts`), **Pug/Jade** (`views/*.jade` -> `views/cache.js`), **SASS** (`assets/styles/` -> `public/style.css`), **Bun `SQL`** (`lib/sql_client.ts`).
 * **Two-Tier Process Model:**
   * **Host (Bun):** `electrobun/main.ts` + `electrobun/host/` (`types.ts`, `db_pool.ts`, `menu.ts`, `process_runner.ts`, `ssh_tunnel.ts`, `storage.ts`, `ai_logger.ts`, `updater.ts`).
@@ -25,6 +26,7 @@ Requires local PostgreSQL on `localhost:5432` with `createdb postbird_test` (opt
 ```sh
 bun install              # Install dependencies
 bun start                # Bundle, build, and launch Electrobun (Cmd+Shift+R reloads webview)
+bun run build:agent      # Build the Rust agent sidecar into agent/dist/
 bun run bundle           # Compile views + SASS + client TS -> public/postbird-bundle.js
 bun run compile:views    # Recompile views/**/*.jade -> views/cache.js
 bun run sass             # Watch & compile SASS -> public/style.css
@@ -49,6 +51,7 @@ bun run appstore:mac     # Build, sign, package, and upload Mac App Store / Test
 * **Views & Styles:** `scripts/compile_views.ts` precompiles `.jade` into `views/cache.js` (`triggerSaveCache` in `app/components/render_view.ts` is an intentional runtime no-op). `RenderView.renderView` auto-injects `ViewHelpers` and `ViewCellHelpers`.
 * **DOM, Panes & Dialogs:** Use `lib/dom.ts` (`$`, `$$`, `dom`, `formValues`, `stopEvent`). Bind clicks via `exec="method(args)"` (`PaneBase.executeHandler` in `app/views/panes/base.ts`). Use CSS classes for styling only; use semantic/data attributes for JS selectors. Register panes in `app/views/panes/all.ts` and dialogs in `app/views/dialogs/all.ts`.
 * **Database Queries:** Extend `ModelBase` (`app/models/base.ts`; `connection()` resolves `this.connectionObj || ModelBase.defaultConnection || App.currentTab.instance.connection`). Escape identifiers with `escapeIdentifier` (`lib/sql_client.ts`) or `pg-escape`, parameterize values (`$1`, ...), and account for PostgreSQL 10–18.2+ differences. `read_only` pools enforce `default_transaction_read_only`.
+* **Agent safety:** The agent gets no file or shell tools. `read_query` needs the per-connection "Allow row data" opt-in and a permission prompt, and runs as one statement in a `READ ONLY` transaction. SQL that changes data only goes to the editor (`open_query_in_gui`). Render model and database text with `textContent`. `tests/agent_test.ts` covers this against the real binary.
 * **AI & MCP:** `lib/local_ai/` sends schema metadata only (never row data without explicit opt-in). See `AI_IN_POSTBIRD.md` and `POSTBIRD_IN_AI.md` for details.
 
 ## Non-Negotiable Rules

@@ -13,6 +13,36 @@ const electroview = new Electrobun.Electroview({ rpc });
 
 // Attach global RPC bridge for postbird
 (window as any).__postbirdRpc = {
+  agentSetRowAccess: async (params?: any) => {
+    return await electroview.rpc!.request.agentSetRowAccess(params);
+  },
+  agentStatus: async (params?: any) => {
+    return await electroview.rpc!.request.agentStatus(params || {});
+  },
+  agentAuthenticate: async (params?: any) => {
+    return await electroview.rpc!.request.agentAuthenticate(params || {});
+  },
+  agentLogout: async (params?: any) => {
+    return await electroview.rpc!.request.agentLogout(params || {});
+  },
+  agentOpenSession: async (params?: any) => {
+    return await electroview.rpc!.request.agentOpenSession(params || {});
+  },
+  agentListSessions: async (params?: any) => {
+    return await electroview.rpc!.request.agentListSessions(params || {});
+  },
+  agentPrompt: async (params?: any) => {
+    return await electroview.rpc!.request.agentPrompt(params || {});
+  },
+  agentCancel: async (params?: any) => {
+    return await electroview.rpc!.request.agentCancel(params || {});
+  },
+  agentRespondPermission: async (params?: any) => {
+    return await electroview.rpc!.request.agentRespondPermission(params || {});
+  },
+  agentSetConfigOption: async (params?: any) => {
+    return await electroview.rpc!.request.agentSetConfigOption(params || {});
+  },
   query: async (sql: string, config: any, queryOptions?: any) => {
     return await electroview.rpc!.request.query({ sql, config, queryOptions });
   },

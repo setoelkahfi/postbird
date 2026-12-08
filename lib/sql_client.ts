@@ -43,7 +43,7 @@ export const types = {
   },
 };
 
-function normalizeConfig(config: any): any {
+export function normalizeConfig(config: any): any {
   if (typeof config === "string") {
     let url = config;
     if ((config.includes("read_only=true") || config.includes("readonly=true")) && !config.includes("default_transaction_read_only")) {

@@ -181,6 +181,46 @@ export type PostbirdRPC = {
         params: Record<string, never>;
         response: { urls: string[] };
       };
+      agentStatus: {
+        params: Record<string, never>;
+        response: { available: boolean; has_key: boolean };
+      };
+      agentAuthenticate: {
+        params: Record<string, never>;
+        response: { success: boolean };
+      };
+      agentLogout: {
+        params: Record<string, never>;
+        response: { success: boolean };
+      };
+      agentOpenSession: {
+        params: { config: any; connectionKey: string; allowRows?: boolean; sessionId?: string };
+        response: { session_id: string; restored: boolean; config_options: any[] };
+      };
+      agentListSessions: {
+        params: { connectionKey: string };
+        response: { session_id: string; title: string | null; updated_at: string | null }[];
+      };
+      agentPrompt: {
+        params: { sessionId: string; text: string };
+        response: { success: boolean };
+      };
+      agentCancel: {
+        params: { sessionId: string };
+        response: { success: boolean };
+      };
+      agentRespondPermission: {
+        params: { requestId: string; optionId?: string };
+        response: { success: boolean };
+      };
+      agentSetRowAccess: {
+        params: { sessionId: string; allowRows: boolean };
+        response: { success: boolean };
+      };
+      agentSetConfigOption: {
+        params: { sessionId: string; configId: string; value: any };
+        response: { config_options: any[] };
+      };
     };
     messages: Record<string, never>;
   }>;

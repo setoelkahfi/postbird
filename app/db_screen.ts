@@ -308,6 +308,11 @@ class DbScreen {
     }
   }
 
+  agentTabActivate () {
+    this.view.agentPane.renderTab();
+    this.currentTab = 'agent';
+  }
+
   queryTabActivate () {
     this.view.queryPane.renderTab();
     this.currentTab = 'query';

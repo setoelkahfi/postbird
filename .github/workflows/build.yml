@@ -58,6 +58,10 @@ jobs:
           echo "$APPIMAGETOOL_SHA256  /tmp/appimagetool" | sha256sum -c -
           chmod +x /tmp/appimagetool
 
+      # The agent sidecar needs a current stable Rust (agent/Cargo.toml rust-version).
+      - name: Update Rust
+        run: rustup update stable --no-self-update && rustup default stable
+
       - name: Install project dependencies
         run: bun install --frozen-lockfile
 

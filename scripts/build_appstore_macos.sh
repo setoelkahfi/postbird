@@ -186,6 +186,9 @@ do_prepare() {
   fi
 
   rm -f "${APP_PATH}/Contents/MacOS/bspatch" "${APP_PATH}/Contents/MacOS/zig-zstd"
+  # The agent sidecar needs a loopback listener (com.apple.security.network.server), which
+  # the App Store entitlements leave out. Without the binary the app hides its Agent tab.
+  rm -rf "${APP_PATH}/Contents/Resources/app/agent"
   rm -rf "${APP_PATH}/Contents/_CodeSignature"
 
   if [[ "$mode" == "appstore" ]]; then
