@@ -18,6 +18,9 @@ class Agent extends PaneBase {
   connectionKey: string
   busy: boolean
   messages: Map<string, HTMLElement>
+  working: HTMLElement
+  markdown: Map<HTMLElement, string> = new Map()
+  pendingRender: Set<HTMLElement> = new Set()
 
   get rpc (): any {
     return (window as any).__postbirdRpc;
@@ -35,6 +38,15 @@ class Agent extends PaneBase {
     }
     this.renderViewToPane('agent', 'agent_tab');
     this.setUnchangeable();
+    this.working = document.createElement('div');
+    this.working.className = 'agent-entry agent-working';
+    this.working.setAttribute('role', 'status');
+    this.working.append('Working', ...[0, 1, 2].map(() => {
+      const dot = document.createElement('span');
+      dot.className = 'agent-dot';
+      dot.textContent = '.';
+      return dot;
+    }));
     (window as any).__postbirdAgentEvent = dispatchAgentEvent;
     agentPanes.add(this);
 
@@ -97,6 +109,8 @@ class Agent extends PaneBase {
   resetTranscript () {
     this.sessionId = null;
     this.messages = new Map();
+    this.markdown = new Map();
+    this.pendingRender.clear();
     this.find('.agent-transcript').textContent = '';
     this.find('.agent-config').textContent = '';
     this.setBusy(false);
@@ -232,6 +246,18 @@ class Agent extends PaneBase {
     this.busy = busy;
     this.find('.agent-send').hidden = busy;
     this.find('.agent-stop').hidden = !busy;
+    if (busy) {
+      this.working.hidden = false;
+      this.find('.agent-transcript').appendChild(this.working);
+      this.scrollTranscript();
+    } else {
+      this.working.remove();
+    }
+  }
+
+  /** The indicator hides while a permission prompt waits for the user. */
+  syncWorking () {
+    this.working.hidden = dom.$$('.agent-permission', this.content[0]).length > 0;
   }
 
   showNotice (text: string | null, offerSignIn: boolean = false) {
@@ -250,11 +276,18 @@ class Agent extends PaneBase {
     }
   }
 
-  // Model and database text only ever goes in as textContent.
+  // Model and database text goes in as textContent, except assistant replies, which go
+  // through the Query pane's markdown sanitizer.
   addEntry (kind: string): HTMLElement {
     const node = document.createElement('div');
     node.className = `agent-entry agent-${kind}`;
-    this.find('.agent-transcript').appendChild(node);
+    const transcript = this.find('.agent-transcript');
+    // The working indicator stays the last row.
+    if (this.working && this.working.parentNode === transcript) {
+      transcript.insertBefore(node, this.working);
+    } else {
+      transcript.appendChild(node);
+    }
     this.scrollTranscript();
     return node;
   }
@@ -272,6 +305,7 @@ class Agent extends PaneBase {
     } else if (type === 'turn_ended') {
       this.setBusy(false);
       dom.$$('.agent-permission', this.content[0]).forEach(node => node.remove());
+      this.flushMarkdown();
       if (payload.error) this.showError(payload.error);
       this.refreshHistory().catch(error => console.warn('[Agent] history', error));
     } else if (type === 'open_query') {
@@ -285,14 +319,20 @@ class Agent extends PaneBase {
       if (update.content?.type !== 'text') return;
       const role = kind === 'user_message_chunk' ? 'user' : kind === 'agent_thought_chunk' ? 'thought' : 'assistant';
       const key = `${role}:${update.messageId || ''}`;
-      const last = this.find('.agent-transcript').lastElementChild;
+      let last = this.find('.agent-transcript').lastElementChild;
+      if (last === this.working) last = last.previousElementSibling;
       let node = this.messages.get(key);
       // Chunks join the message they continue, never one above a later entry.
       if (!node || node !== last) {
         node = this.addEntry(role);
         this.messages.set(key, node);
       }
-      node.textContent += update.content.text;
+      if (role === 'assistant') {
+        this.markdown.set(node, (this.markdown.get(node) || '') + update.content.text);
+        this.scheduleMarkdown(node);
+      } else {
+        node.textContent += update.content.text;
+      }
       this.scrollTranscript();
     } else if (kind === 'tool_call' || kind === 'tool_call_update') {
       const key = `tool:${update.toolCallId}`;
@@ -315,6 +355,31 @@ class Agent extends PaneBase {
     }
   }
 
+  /** Re-renders a streaming reply at most once a frame. */
+  scheduleMarkdown (node: HTMLElement) {
+    if (this.pendingRender.has(node)) return;
+    this.pendingRender.add(node);
+    requestAnimationFrame(() => {
+      if (this.pendingRender.delete(node)) this.renderMarkdown(node);
+    });
+  }
+
+  flushMarkdown () {
+    this.pendingRender.forEach(node => this.renderMarkdown(node));
+    this.pendingRender.clear();
+  }
+
+  renderMarkdown (node: HTMLElement) {
+    node.innerHTML = this.view.queryPane.formatMarkdownText(this.markdown.get(node) || '');
+    dom.$$<HTMLAnchorElement>('a[href]', node).forEach(link => {
+      link.addEventListener('click', e => {
+        e.preventDefault();
+        this.rpc.openExternal({ url: link.getAttribute('href') });
+      });
+    });
+    this.scrollTranscript();
+  }
+
   askPermission (requestId: string, request: any) {
     const node = this.addEntry('permission');
     const title = document.createElement('strong');
@@ -333,9 +398,11 @@ class Agent extends PaneBase {
       button.addEventListener('click', () => {
         this.rpc.agentRespondPermission({ requestId, optionId: option.optionId });
         node.remove();
+        this.syncWorking();
       });
       node.appendChild(button);
     });
+    this.syncWorking();
     this.scrollTranscript();
   }
 
