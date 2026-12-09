@@ -391,7 +391,9 @@ class Agent extends PaneBase {
       pre.textContent = detail;
       node.appendChild(pre);
     }
-    (request.options || []).forEach((option: any) => {
+    // "Always allow" would let later queries, including ones that send rows to the
+    // model, run without asking. Every action asks, so only the one-shot choices show.
+    (request.options || []).filter((option: any) => option.kind !== 'allow_always').forEach((option: any) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = option.name;
